@@ -4,7 +4,18 @@ import { NextResponse } from "next/server";
 
 const { auth } = NextAuth(authConfig);
 
-import { ADMIN_ROUTES, PUBLIC_ROUTES } from "@/lib/constants/routes";
+import {
+  ADMIN_ROUTES,
+  PUBLIC_API_ROUTES,
+  PUBLIC_ROUTES,
+} from "@/lib/constants/routes";
+
+function apiErrorResponse(message: string, status: number) {
+  return NextResponse.json(
+    { success: false, error: { message } },
+    { status },
+  );
+}
 
 export function matchesRoute(
   pathname: string,
@@ -37,8 +48,32 @@ export default auth((req) => {
   const isAuthenticated = !!session?.user;
   const isAdmin = isAuthenticated && session?.user?.role === "ADMIN";
 
-  const isPublicRoute = matchesRoute(pathname, PUBLIC_ROUTES);
   const isAdminRoute = matchesRoute(pathname, ADMIN_ROUTES);
+
+  // API routes must never be redirected to HTML pages: a 307 to /signin makes
+  // fetch() re-send the request there, which ends in a non-JSON response
+  // (e.g. "Method Not Allowed") that clients cannot parse. Answer with JSON
+  // in the same shape as `apiHandler` instead.
+  if (pathname.startsWith("/api/")) {
+    const isPublicApiRoute = PUBLIC_API_ROUTES.some(
+      ({ method, pattern }) => req.method === method && pattern.test(pathname),
+    );
+
+    if (!isAuthenticated && !isPublicApiRoute) {
+      return apiErrorResponse("Please sign in to continue", 401);
+    }
+
+    if (isAdminRoute && !isAdmin) {
+      return apiErrorResponse(
+        "You do not have permission to perform this action",
+        403,
+      );
+    }
+
+    return NextResponse.next();
+  }
+
+  const isPublicRoute = matchesRoute(pathname, PUBLIC_ROUTES);
 
   // Prevent authenticated users from accessing auth pages.
   if (isAuthenticated && (pathname === "/signin" || pathname === "/signup")) {

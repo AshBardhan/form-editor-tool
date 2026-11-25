@@ -41,8 +41,8 @@ import { AppAlert } from "@/design-system/app/AppAlert";
 import { AlertTriangle } from "lucide-react";
 import { useAutoSave } from "@/lib/hooks/useAutoSave";
 import { toast } from "@/design-system/app/AppToast";
-import { ApiResponse } from "@/lib/types/api";
 import { FormThemeContainer } from "@/design-system/containers/FormThemeContainer";
+import { getErrorMessage, readApiResponse } from "@/lib/utils/apiClient";
 
 interface DragState {
   overId: string | null;
@@ -100,11 +100,7 @@ export const FormBuilderContent = (): JSX.Element => {
         body: JSON.stringify(data),
       });
 
-      const result = (await response.json()) as ApiResponse<FormConfig>;
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error?.message ?? "Unable to save the form.");
-      }
+      await readApiResponse<FormConfig>(response);
 
       toast.update(toastId, {
         type: "success",
@@ -117,9 +113,10 @@ export const FormBuilderContent = (): JSX.Element => {
         type: "error",
         title: "Unable to save changes",
         description:
-          err instanceof Error
-            ? err.message
-            : "An unexpected error occurred. Please try again.",
+          getErrorMessage(
+            err,
+            "An unexpected error occurred. Please try again.",
+          ),
         duration: 5000,
         dismissible: true,
       });

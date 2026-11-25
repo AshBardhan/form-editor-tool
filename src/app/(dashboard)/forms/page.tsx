@@ -1,10 +1,18 @@
 import prisma from "@/lib/prisma";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { DashboardForm, FormBlockType } from "@/lib/types/form";
 import { isFieldBasedBlock } from "@/lib/utils/formUtils";
 import { FormsDashboard } from "@/components/dashboard/FormsDashboard";
 import { auth } from "@/auth";
 import { JSX } from "react";
+import { FormsHeader } from "@/components/dashboard";
+import {
+  ErrorState,
+  PageContainer,
+  PageContent,
+  PageHeader,
+} from "@/components/layout";
+import { describeError } from "@/lib/errors";
 
 export default async function FormsPage(): Promise<JSX.Element> {
   // Require authentication
@@ -16,8 +24,7 @@ export default async function FormsPage(): Promise<JSX.Element> {
   const userId = parseInt(session.user.id);
   const isAdmin = session.user.role === "ADMIN";
 
-  let forms = null;
-  let error = false;
+  let forms;
   try {
     forms = await prisma.form.findMany({
       where: isAdmin ? undefined : { userId },
@@ -42,10 +49,32 @@ export default async function FormsPage(): Promise<JSX.Element> {
         _count: { select: { submissions: true } },
       },
     });
-  } catch (_) {
-    error = true;
+  } catch (error) {
+    // Log the real cause server-side; show a specific but friendly message.
+    // Rendered here (not thrown) because Next.js strips server error details
+    // from error boundaries in production.
+    console.error("[FormsPage] Failed to load forms:", error);
+    const { title, message, retryable } = describeError(error);
+
+    return (
+      <>
+        <PageHeader>
+          <PageContainer>
+            <FormsHeader />
+          </PageContainer>
+        </PageHeader>
+        <PageContent>
+          <PageContainer className="h-full">
+            <ErrorState
+              title={title}
+              message={message}
+              retryable={retryable}
+            />
+          </PageContainer>
+        </PageContent>
+      </>
+    );
   }
-  if (error || !forms) return notFound();
 
   const dashboardFormsList: DashboardForm[] = forms.map((form) => ({
     id: form.id,

@@ -7,6 +7,7 @@ import { AppText } from "@/design-system/app/AppText";
 import { AppButton } from "@/design-system/app/AppButton";
 import { AppInput } from "@/design-system/app/AppInput";
 import { AppLabel } from "@/design-system/app/AppLabel";
+import { getErrorMessage, readApiResponse } from "@/lib/utils/apiClient";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -47,19 +48,13 @@ export function SignUpForm() {
         }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error?.message || "Unable to create your account");
-      }
+      await readApiResponse(response);
 
       // Redirect to signin with success message
       router.push("/signin?registered=true");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "An unexpected error occurred. Please try again.",
+        getErrorMessage(err, "An unexpected error occurred. Please try again."),
       );
     } finally {
       setIsLoading(false);

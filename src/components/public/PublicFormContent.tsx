@@ -15,6 +15,7 @@ import {
 import { validateFormBlock } from "@/lib/utils/formValidationUtils";
 import { useFormDataStore } from "@/lib/stores/formDataStore";
 import { sendAnalyticsEvent } from "@/lib/utils/analytics";
+import { getErrorMessage, readApiResponse } from "@/lib/utils/apiClient";
 import { isFormDataValid } from "@/lib/utils/formValidationUtils";
 import { FormThemeContainer } from "@/design-system/containers/FormThemeContainer";
 
@@ -176,12 +177,7 @@ export function PublicFormContent({ form }: PublicFormContentProps) {
         }),
       });
 
-      if (!response.ok) {
-        const result = await response.json();
-        throw new Error(
-          result.error?.message || "Unable to submit your response",
-        );
-      }
+      await readApiResponse<{ submissionId: string }>(response);
 
       resetFormData();
       setBlockErrors({});
@@ -195,10 +191,10 @@ export function PublicFormContent({ form }: PublicFormContentProps) {
 
       setStatus({
         type: "failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : "We could not submit your response. Please try again.",
+        message: getErrorMessage(
+          error,
+          "We could not submit your response. Please try again.",
+        ),
       });
     }
   };

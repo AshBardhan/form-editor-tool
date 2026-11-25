@@ -8,10 +8,10 @@ import { AppInput } from "@/design-system/app/AppInput";
 import { AppSelect } from "@/design-system/app/AppSelect";
 import { useRouter } from "next/navigation";
 import { toast } from "@/design-system/app/AppToast";
-import { ApiResponse } from "@/lib/types/api";
 import { FormConfig, FormFilterStatus } from "@/lib/types/form";
 import { FormFilterOptions } from "@/lib/constants/form";
 import { DEFAULT_FORM_THEME } from "@/lib/constants/themes";
+import { getErrorMessage, readApiResponse } from "@/lib/utils/apiClient";
 
 interface FormFilter {
   search?: string;
@@ -46,7 +46,7 @@ export function FormsHeader({ filter = {} }: FormsHeaderProps) {
         }),
       });
 
-      const result = (await response.json()) as ApiResponse<FormConfig>;
+      const result = await readApiResponse<FormConfig>(response);
       const locationHeader = response.headers.get("Location");
       const slugFromLocation = locationHeader?.split("/").pop() || null;
       const createdSlug = result.data?.slug || slugFromLocation;
@@ -61,9 +61,7 @@ export function FormsHeader({ filter = {} }: FormsHeaderProps) {
       toast.error({
         title: "Unable to create form",
         description:
-          error instanceof Error
-            ? error.message
-            : "Something went wrong. Please try again.",
+          getErrorMessage(error, "Something went wrong. Please try again."),
       });
     } finally {
       setIsCreating(false);

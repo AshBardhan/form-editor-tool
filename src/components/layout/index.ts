@@ -6,3 +6,4 @@ export { PageContent } from "./PageContent";
 export { PageContainer } from "./PageContainer";
 export { MainContent } from "./MainContent";
 export { Sidebar } from "./Sidebar";
+export { ErrorState, RouteError } from "./ErrorState";

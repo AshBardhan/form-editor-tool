@@ -36,3 +36,5 @@ export class InternalServerError extends ApiError {
     super(message, 500);
   }
 }
+
+export * from "./describeError";

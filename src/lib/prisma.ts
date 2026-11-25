@@ -30,6 +30,15 @@ if (isMockingEnabled) {
       connectionString: process.env.DATABASE_URL,
     });
 
+  if (!globalForPrisma.pool) {
+    // Serverless Postgres (e.g. Neon) closes idle connections when the compute
+    // suspends. Without a listener, that idle-client error is unhandled; the
+    // pool already discards the broken client and reconnects on next query.
+    pool.on("error", (error) => {
+      console.warn("[Prisma] Idle database connection closed:", error.message);
+    });
+  }
+
   if (process.env.NODE_ENV !== "production") globalForPrisma.pool = pool;
 
   // Create adapter

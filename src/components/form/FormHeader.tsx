@@ -5,7 +5,6 @@ import { useRouter, usePathname } from "next/navigation";
 import { AppBadge } from "@/design-system/app/AppBadge";
 import { AppNavigationTabs } from "@/design-system/app/AppNavigationTabs";
 import { toast } from "@/design-system/app/AppToast";
-import { ApiResponse } from "@/lib/types/api";
 import { FormConfig, FormStatus } from "@/lib/types/form";
 import {
   AppMenu,
@@ -37,6 +36,7 @@ import {
 import { AppText } from "@/design-system/app/AppText";
 import { AppButton } from "@/design-system/app/AppButton";
 import { formStatusLabel, formStatusVariant } from "@/lib/constants/form";
+import { getErrorMessage, readApiResponse } from "@/lib/utils/apiClient";
 
 interface FormHeaderProps {
   form: { id: string; slug: string; title: string; status: FormStatus };
@@ -85,18 +85,12 @@ export function FormHeader({ form }: FormHeaderProps) {
         method: "DELETE",
       });
 
-      const result = (await response.json()) as ApiResponse<{
+      const result = await readApiResponse<{
         id: string;
         title: string;
         status: FormStatus;
         deletedSubmissions: number;
-      }>;
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.error?.message ||
-            "Unable to delete the form. Please try again.",
-        );
-      }
+      }>(response);
 
       const deletedCount = result.data?.deletedSubmissions || 0;
       toast.success({
@@ -112,9 +106,10 @@ export function FormHeader({ form }: FormHeaderProps) {
       toast.error({
         title: "Unable to delete form",
         description:
-          error instanceof Error
-            ? error.message
-            : "We could not delete the form. Please try again.",
+          getErrorMessage(
+            error,
+            "We could not delete the form. Please try again.",
+          ),
       });
     } finally {
       setIsSubmitting(false);
@@ -128,15 +123,9 @@ export function FormHeader({ form }: FormHeaderProps) {
         method: "DELETE",
       });
 
-      const result = (await response.json()) as ApiResponse<{
+      const result = await readApiResponse<{
         deletedSubmissions: number;
-      }>;
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.error?.message ||
-            "Unable to clear submissions. Please try again.",
-        );
-      }
+      }>(response);
 
       const deletedCount = result.data?.deletedSubmissions || 0;
       toast.success({
@@ -148,9 +137,10 @@ export function FormHeader({ form }: FormHeaderProps) {
       toast.error({
         title: "Unable to clear submissions",
         description:
-          error instanceof Error
-            ? error.message
-            : "We could not clear submissions. Please try again.",
+          getErrorMessage(
+            error,
+            "We could not clear submissions. Please try again.",
+          ),
       });
     } finally {
       setIsSubmitting(false);
@@ -172,10 +162,7 @@ export function FormHeader({ form }: FormHeaderProps) {
         body: JSON.stringify({ status: newStatus }),
       });
 
-      const result = (await response.json()) as ApiResponse<FormConfig>;
-      if (!response.ok || !result.success) {
-        throw new Error(result.error?.message || "Unable to update status.");
-      }
+      await readApiResponse<FormConfig>(response);
 
       const statusMessages: Record<FormStatus, string> = {
         published: "Form published",
@@ -191,9 +178,10 @@ export function FormHeader({ form }: FormHeaderProps) {
       toast.error({
         title: "Unable to update status",
         description:
-          error instanceof Error
-            ? error.message
-            : "We could not update the form status. Please try again.",
+          getErrorMessage(
+            error,
+            "We could not update the form status. Please try again.",
+          ),
       });
     } finally {
       setIsSubmitting(false);
