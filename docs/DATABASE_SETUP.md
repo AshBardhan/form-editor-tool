@@ -46,6 +46,12 @@ cp .env.sample .env
 DATABASE_URL="postgresql://formkit_user:your_password@localhost:5432/formkit_dev?sslmode=disable"
 ```
 
+**Verify the PostgreSQL service:**
+
+```bash
+pg_isready -h localhost -p 5432  # Expected: "accepting connections"
+```
+
 #### Option B: Prisma Cloud
 
 ```bash

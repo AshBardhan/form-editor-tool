@@ -24,6 +24,8 @@ A backlog of planned improvements, grouped by priority and then by area. Each en
 
 The deployed app is slow on first load, and nothing checks that it still works after a deploy. These items fix the measured causes and add automated checks so later work doesn't break existing flows.
 
+Once the test setup below is in place, every later feature or improvement is done only when its user-facing behaviour is covered by an end-to-end test and any new logic by unit tests, so coverage grows with each release instead of being added in one large effort later.
+
 - **Faster Page Loads in Production** (Effort: M): Reduce the long waits on first visits.
   - Today, the first request after a quiet period takes 5–9 seconds while the server function starts up. Later requests take about 1 second.
   - Measure first: record first-visit and repeat-visit load times and JavaScript size for the key pages (e.g. with Lighthouse), and repeat after each fix.
@@ -35,13 +37,21 @@ The deployed app is slow on first load, and nothing checks that it still works a
 - **Faster Local Development** (Effort: XS): Shorten the wait when opening a page in development.
   - Run the dev server with Turbopack (`next dev --turbopack`), which compiles pages much faster than the default webpack.
   - Turn off logging of every database query by default; enable it only when debugging.
-- **End-to-end Tests on Every Deploy** (Effort: M): Automatically check the main user flows in a real browser.
-  - Playwright tests for sign in, create a form, add and configure fields, publish, fill in the public form, and view the submission.
-  - Pull requests: run the full suite against the Netlify deploy preview before merging.
-  - Production: run a short smoke test after every deploy and every 12 hours, to catch broken deploys and platform or database outages.
+- **End-to-end Tests on Every Deploy** (Effort: L): Automatically check the main user flows in a real browser. Today the app has no automated tests at all.
+  - Main flows with Playwright: sign in, create a form, add and configure fields, publish, fill in the public form, and view the submission.
+  - At least one failure path per flow, e.g. wrong password, a required field left empty on the public form, an invalid field setting in the builder.
+  - Access rules: a user cannot open another user's form, a non-admin cannot open admin pages, and archived forms cannot be edited. These protect user data, so a silent break here matters most.
+  - Run in Chromium and Firefox (the builder's drag bug is Firefox-only), and at a mobile screen size for pages that change layout on mobile.
+  - Pull requests: once Netlify finishes the deploy preview, GitHub Actions runs the full suite against the preview's URL. The pull request cannot be merged until it passes.
+  - Production: a short smoke test runs after every deploy and every 12 hours, to catch broken deploys and platform or database outages. A failure sends a notification, and the previous deploy can be republished in one click.
   - Production runs use a dedicated test account and a fixed published test form. Anything they create is clearly prefixed and deleted at the end, so real data and analytics stay clean.
-  - Deploy previews get their own database branch, so tests never write to production data.
-  - Runs on GitHub Actions; failures send a notification. Test credentials live in GitHub secrets, never in the repository.
+  - Deploy previews use a separate database branch (one long-lived "preview" branch, reset with seed data before each run), set only for the deploy-preview context in Netlify, so tests never write to production data.
+  - Runs on GitHub Actions (free for this public repository). Test credentials live in GitHub secrets, never in the repository.
+- **Unit Tests for Core Logic** (Effort: M): Fast tests for the rules that decide whether a form saves correctly and who can open what.
+  - Set up Vitest, running on every pull request alongside the end-to-end tests.
+  - Cover form validation, block rules (which blocks count as fields, when changes clear existing answers), the request validation schemas, the form editing actions (add, move, duplicate, remove blocks) and the route access rules.
+  - New logic added by later features (e.g. block type conversion, saved panel preferences) comes with its own unit tests.
+  - No snapshot tests of rendered output, and no coverage-percentage target: they break on harmless changes and say little about which behaviour is actually protected.
 
 ### Design & Visual Consistency
 
@@ -176,6 +186,13 @@ The builder currently uses two permanent sidebars and drag-and-drop for every ac
     - Do **not** add `"custom"` to the `PredefinedFormTheme` enum. `Form.theme` stays as the base preset, and the custom theme is a partial overlay on top of it.
     - Apply overrides as inline `--form-*` CSS variables on `FormThemeContainer`, which take precedence over the preset's `[data-form-theme]` styles.
 
+### Code Quality & Testing
+
+- **Component Tests for Existing Components** (Effort: M): Test the existing design-system components (`App*` and `Form*`) on their own with React Testing Library, focusing on behaviour (keyboard use, focus, disabled and error states) rather than appearance.
+  - New interactive components (the side-panel drawer, insert menu and onboarding tour) get their component tests when they are built, as part of those tasks.
+- **Gated Production Deploys** (Effort: S): Stop a broken build from ever reaching users.
+  - Turn off automatic publishing in Netlify. Each production build waits at its own private URL, the smoke test runs against it, and it is published only if the test passes.
+
 ### Analytics & Metrics
 
 - **Richer Form Analytics** (Effort: XL): Extend the existing analytics pages with more ways to slice and share data. Each bullet can ship on its own.
@@ -242,10 +259,6 @@ The builder currently uses two permanent sidebars and drag-and-drop for every ac
 
 ### Code Quality & Testing
 
-- **Unit and Component Tests** (Effort: L): Catch regressions in individual pieces of code, complementing the end-to-end tests.
-  - Unit tests with Vitest and React Testing Library.
-  - Component tests for the design-system components (`App*` and `Form*`).
-  - Tests for the state stores.
 - **Performance at Scale** (Effort: M): Keep the app fast as the number of forms and submissions grows.
   - Load routes and heavy components only when needed.
   - Client-side data caching (e.g. React Query) to avoid repeat requests.
@@ -263,4 +276,5 @@ Ideas that were evaluated and set aside, with the reason, so they aren't re-prop
 - **Rich text in field labels and choice options**: Labels also serve as column headers in submissions, analytics and exports, so formatting there would need plain-text fallbacks everywhere and makes screen-reader output worse. Basic formatting is planned only for descriptions, help text and paragraphs (see **Inline Block Editing**).
 - **A scheduled "keep-warm" request as the main speed fix**: It keeps only one server instance warm and hides the real causes. It may be used as a temporary measure while the fixes in **Faster Page Loads in Production** are made.
 - **Running end-to-end tests inside the Netlify build**: It uses build minutes, needs browser dependencies on the build server, and tests a local server instead of the deployed site. GitHub Actions against deploy previews covers the same need.
+- **Snapshot tests and coverage-percentage targets**: Snapshots break on every harmless markup or style change, and a coverage percentage doesn't show which user flows and rules are actually protected. Coverage is tracked as the list of tested flows and rules instead.
 - **Running the full end-to-end suite against production on a schedule**: It would create real data and distort analytics. Production gets a short, self-cleaning smoke test; the full suite runs on deploy previews.
